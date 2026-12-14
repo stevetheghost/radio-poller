@@ -278,3 +278,38 @@ class StationSongsTests(Base):
 
     def test_empty_range(self):
         self.assertEqual(self.songs(station="c"), {"total": 0, "plays": 0, "songs": []})
+
+
+class StationSongsCsvTests(StationSongsTests):
+    def rows(self, **params):
+        import csv, io
+        return list(csv.reader(io.StringIO(queries.station_songs_csv(self.conn, params, NY, self.now))))
+
+    def test_one_row_per_song_in_the_tables_order_with_a_header(self):
+        rows = self.rows(station="a")
+        self.assertEqual(rows[0], list(queries.CSV_COLUMNS))
+        self.assertEqual([(r[0], r[1], r[2], r[3], r[6]) for r in rows[1:]],
+                         [("1", "Hello", "Adele", "3", "A"), ("2", "The Look", "Roxette", "2", "A"), ("3", "Waterloo", "Abba", "1", "A")])
+        self.assertEqual([r[1] for r in self.rows(station="a", sort="az")[1:]], ["Hello", "The Look", "Waterloo"])
+
+    def test_times_are_iso_in_the_range_zone(self):
+        row = self.rows(station="a", range="7d")[1]
+        self.assertEqual(row[4], datetime.fromtimestamp(self.now - 2 * HOUR, NY).isoformat(timespec="seconds"))
+        self.assertTrue(row[5].endswith(("-05:00", "-04:00")))
+
+    def test_filters_apply_and_an_empty_range_is_just_the_header(self):
+        self.assertEqual(len(self.rows(station="a", range="30d")), 3)
+        self.assertEqual(self.rows(station="c"), [list(queries.CSV_COLUMNS)])
+
+    def test_is_not_cut_off_at_the_pages_limit(self):
+        for i in range(2105):
+            db.insert_plays(self.conn, "c", [Play("Artist", "Song %d" % i, NOW + i)])
+        self.conn.commit()
+        self.assertEqual(len(self.rows(station="c", limit="5")), 2106)
+
+    def test_cells_that_look_like_formulas_are_defused(self):
+        self.play("c", "=cmd|' /C calc'!A0", "@SUM(1)", self.now - HOUR)
+        self.play("c", "-1+1", "+2", self.now - HOUR)
+        rows = self.rows(station="c")[1:]
+        self.assertTrue(all(r[1][0] == "'" and r[2][0] == "'" for r in rows))
+

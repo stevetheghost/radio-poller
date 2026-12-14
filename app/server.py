@@ -395,6 +395,13 @@ class Handler(BaseHTTPRequestHandler):
         for chunk in transfer.export_lines(conn, now, station, plays):
             self.wfile.write(chunk)
 
+    def _station_songs_csv(self, conn, p, tz, now):
+        stamp = datetime.fromtimestamp(now, tz).strftime("%Y-%m-%d")
+        known = p.get("station") and conn.execute("SELECT 1 FROM stations WHERE id = ?", (p["station"],)).fetchone()
+        name = "radio-poller-songs-%s%s.csv" % (p["station"] + "-" if known else "", stamp)  # ids are slugs
+        body = ("\ufeff" + queries.station_songs_csv(conn, p, tz, now)).encode()  # the BOM makes Excel read it as UTF-8
+        self._send(200, body, "text/csv; charset=utf-8", {"Content-Disposition": 'attachment; filename="%s"' % name})
+
     def _spotify(self, path, params):
         """The Spotify buttons: send the browser to the song's or artist's Spotify page. The first use of a
         song looks it up on Spotify (and remembers the answer), which is why this is a redirect rather than a
@@ -456,6 +463,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(queries.top_songs(conn, p, tz, now))
             if path == "/api/station-songs":
                 return self._json(queries.station_songs(conn, p, tz, now))
+            if path == "/api/station-songs.csv":
+                return self._station_songs_csv(conn, p, tz, now)
             if path == "/api/top-artists":
                 return self._json(queries.top_artists(conn, p, tz, now))
             if path == "/api/recent":

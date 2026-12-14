@@ -328,11 +328,12 @@ const DAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
     const token = ++ssToken, ss = state.ss;
     syncSongStations(); syncSongControls();
     const custom = Boolean(ss.from || ss.to);
+    const range = custom ? { from_date: ss.from, to_date: ss.to } : { range: ss.range };
+    const csv = new URLSearchParams();  // the export is the whole table, so it takes the filters but not the page size
+    for (const [k, v] of Object.entries({ station: ss.station, sort: ss.sort, ...range })) if (v) csv.set(k, v);
+    $('ss-csv').href = `/api/station-songs.csv?${csv}`;
     try {
-      const data = await api('/api/station-songs', {
-        station: ss.station, sort: ss.sort, limit: ss.limit,
-        ...(custom ? { from_date: ss.from, to_date: ss.to } : { range: ss.range }),
-      });
+      const data = await api('/api/station-songs', { station: ss.station, sort: ss.sort, limit: ss.limit, ...range });
       if (token === ssToken) renderStationSongs(data, custom);
     } catch (err) {
       console.error(err);

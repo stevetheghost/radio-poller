@@ -163,6 +163,9 @@ For a copy of the data, use Import / Export.
 heard, in a scrolling card with its own station, sort (most played / most recent / A–Z) and range. Pick a preset
 (24h, 1 week, 1 month, 3 months, 6 months, 1 year, all time) or type a From / To date; both dates are whole days,
 inclusive, in the station's own timezone. It starts with the first 200 songs and **Show more** adds 200 at a time.
+**Export CSV** downloads the whole table for the current station, range and sort (not just the rows shown) as a
+spreadsheet-friendly file: rank, title, artist, plays, first and last played (ISO 8601, in the station's timezone) and
+the station it was last heard on.
 
 **Open in Spotify** buttons (the green Spotify icon) sit on Now playing, Top songs, Top artists, Station songs and
 the song details. Out of the box they open a Spotify *search* for that song or artist in a new tab, so you tap the
@@ -190,7 +193,7 @@ nothing is loaded from a third party and the dashboard works without internet ac
 ## API
 
 `/api/stations`, `/api/summary`, `/api/top-songs`, `/api/top-artists`, `/api/recent`,
-`/api/station-songs` (every distinct song in the range; also `sort=plays|recent|az`), `/api/timeseries`, `/api/heatmap`, `/api/changes`, `/api/compare?a=&b=`, `/api/now-playing`, `/api/transfer-info`,
+`/api/station-songs` (every distinct song in the range; also `sort=plays|recent|az`), `/api/station-songs.csv` (the same, all of it, as a download), `/api/timeseries`, `/api/heatmap`, `/api/changes`, `/api/compare?a=&b=`, `/api/now-playing`, `/api/transfer-info`,
 `/api/song?key=`, `/api/export`, `POST /api/import`, `/health` (also reports live thread counts:
 `threads`, `requests_active` / `requests_max`, and on Linux `container_pids` / `container_pids_max`). Most accept `station`,
 `range` (`24h`, `7d`, `30d`, `90d`, `180d`, `365d`, `all`), `q`, and `limit`. Instead of a preset they also take

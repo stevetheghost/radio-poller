@@ -160,6 +160,21 @@ class ExportProtectionTests(Base):
         base, _ = self.start()
         self.assertEqual(self.call(base, "GET", "/api/export")[0], 200)
 
+    def test_station_songs_download_as_csv_without_a_token(self):
+        base, _ = self.start(admin_token="s3cret")
+        status, body, headers = self.call(base, "GET", "/api/station-songs.csv?station=a&range=all&limit=1")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "text/csv; charset=utf-8")
+        self.assertRegex(headers["Content-Disposition"], r'^attachment; filename="radio-poller-songs-a-\d{4}-\d\d-\d\d\.csv"$')
+        lines = body.decode("utf-8-sig").splitlines()
+        self.assertEqual(lines[0], "rank,title,artist,plays,first_played,last_played,last_station")
+        self.assertTrue(lines[1].startswith("1,Hello,Adele,1,"))
+
+    def test_the_csv_filename_only_uses_a_real_station_id(self):
+        base, _ = self.start()
+        _, _, headers = self.call(base, "GET", "/api/station-songs.csv?station=%22%0d%0aX-Evil:1")
+        self.assertNotIn("Evil", headers["Content-Disposition"])
+
     def test_the_csv_endpoint_is_gone(self):
         base, _ = self.start()
         self.assertEqual(self.call(base, "GET", "/api/plays.csv")[0], 404)

@@ -1,4 +1,6 @@
 """Read-side queries behind the JSON API. `params` is a dict of query-string values."""
+import csv
+import io
 import time
 from datetime import datetime, timedelta
 
@@ -134,11 +136,11 @@ SONG_SORTS = {
 }
 
 
-def station_songs(conn, params, tz, now):
+def station_songs(conn, params, tz, now, max_limit=2000):
     """Every distinct song in the filtered range (usually one station), with its play count and when it was
     first and last heard. `total` and `plays` cover the whole range; `songs` is the first `limit` of them."""
     where, args, _, _ = build_where(params, tz, now)
-    limit = int_param(params, "limit", 200, 1, 2000)
+    limit = int_param(params, "limit", 200, 1, max_limit)
     order = SONG_SORTS.get(params.get("sort"), SONG_SORTS["plays"])
     counts = conn.execute(
         f"SELECT COUNT(*) AS plays, COUNT(DISTINCT p.song_key) AS songs FROM plays p{where}", args
@@ -152,6 +154,31 @@ def station_songs(conn, params, tz, now):
         args + [limit],
     ).fetchall()
     return {"total": counts["songs"], "plays": counts["plays"], "songs": [dict(r) for r in rows]}
+
+
+CSV_MAX_SONGS = 100000
+CSV_COLUMNS = ("rank", "title", "artist", "plays", "first_played", "last_played", "last_station")
+
+
+def _csv_safe(value):
+    """A spreadsheet runs a cell that starts with = + - @ as a formula, and song titles are other people's text,
+    so such cells get a leading apostrophe."""
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+def station_songs_csv(conn, params, tz, now):
+    """The Station songs table as CSV text: the same filters and sort as `station_songs`, but every song in the
+    range rather than one page. Times are ISO 8601 in the range's timezone."""
+    res = station_songs(conn, {**params, "limit": CSV_MAX_SONGS}, tz, now, max_limit=CSV_MAX_SONGS)
+    names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM stations")}
+    stamp = lambda t: datetime.fromtimestamp(t, tz).isoformat(timespec="seconds")
+    out = io.StringIO(newline="")
+    writer = csv.writer(out, lineterminator="\r\n")
+    writer.writerow(CSV_COLUMNS)
+    for i, s in enumerate(res["songs"], 1):
+        writer.writerow([i, _csv_safe(s["title"]), _csv_safe(s["artist"]), s["plays"], stamp(s["first_played"]),
+                         stamp(s["last_played"]), _csv_safe(names.get(s["last_station_id"], ""))])
+    return out.getvalue()
 
 
 def top_artists(conn, params, tz, now):
